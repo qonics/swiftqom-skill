@@ -61,6 +61,7 @@ const signingSecret = crypto
 
 export function isFromSwiftQom(rawBody, headers) {
   const timestamp = headers["x-swiftqom-timestamp"] ?? "";
+  if (!(Math.abs(Date.now() / 1000 - Number(timestamp)) < 300)) return false; // an old call, sent again by somebody
   const received = Buffer.from(headers["x-swiftqom-signature"] ?? "");
   const expected = Buffer.from(
     "v1=" + crypto.createHmac("sha256", signingSecret).update(timestamp + ".").update(rawBody).digest("hex"),
@@ -70,7 +71,7 @@ export function isFromSwiftQom(rawBody, headers) {
 ```
 
 ```python
-import hashlib, hmac, os
+import hashlib, hmac, os, time
 
 signing_secret = hmac.new(
     os.environ["SWIFTQOM_API_KEY"].encode(), b"swiftqom-callback-signing-v1", hashlib.sha256
@@ -78,6 +79,8 @@ signing_secret = hmac.new(
 
 def is_from_swiftqom(raw_body: bytes, headers) -> bool:
     timestamp = headers.get("X-SwiftQom-Timestamp", "")
+    if not timestamp.isdigit() or abs(time.time() - int(timestamp)) > 300:
+        return False  # an old call, sent again by somebody
     expected = "v1=" + hmac.new(
         signing_secret.encode(), timestamp.encode() + b"." + raw_body, hashlib.sha256
     ).hexdigest()

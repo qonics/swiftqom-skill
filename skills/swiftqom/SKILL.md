@@ -32,7 +32,8 @@ and do not copy the shape of other SMS providers.
 5. **Phone numbers are 12 digits:** country code then number, no `+`, no spaces, no leading zero.
    Rwanda: `250788123456`. Convert what the user stores (`+250 788 123 456`, `0788123456`) before
    sending. If the country of a local number is unknown, ask.
-6. **Never retry a send automatically** after a timeout, a network error, a `500` or a `504`. Sends
+6. **Never retry a send automatically** after a timeout, a lost connection, or a `500`, `502`, `503`
+   or `504` that is not the Cloudflare page. Sends
    have no idempotency key: the message may already be accepted and charged, and a retry sends it
    again. Report the failure instead. Retrying is safe only when the request never reached the API:
    `429`, a refused connection or a name that does not resolve, and the
@@ -52,6 +53,7 @@ and do not copy the shape of other SMS providers.
 ### List sender IDs: `GET /sender_id`
 
 No parameters. Lists the approved sender IDs of the account, then the shared default `SWIFTQOM`.
+Without an approved one the answer is `204`, not a list with only `SWIFTQOM`.
 
 ```json
 { "status": 200, "data": [ { "sender_id": "myshop" }, { "sender_id": "SWIFTQOM" } ] }
