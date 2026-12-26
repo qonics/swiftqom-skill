@@ -27,9 +27,14 @@ Headers: `X-SwiftQom-Event: message.status`, `X-SwiftQom-Delivery: <delivery id>
 
 The handler must:
 
-- verify the signature on the raw body, before JSON parsing
+- verify the signature on the raw body, before JSON parsing. In Express, put the route with
+  `express.raw({ type: "application/json" })` **before** `app.use(express.json())`; a body that was
+  parsed and written again never matches
+- answer `401` when the signature is wrong
+- refuse a timestamp more than five minutes old; every attempt is signed anew, so retries pass
 - answer any `2xx` within 10 seconds, then do slow work
 - skip a `delivery_id` it has already handled (events can repeat)
+- accept a callback for a `message_id` it has not stored yet: it can arrive before the answer to the send
 - not let a late `SENT` overwrite a `DELIVERED` (events can arrive out of order)
 
 Failed deliveries are retried after 30 s, 2 min, 10 min, 30 min, 1 h, 3 h and 6 h (eight attempts),

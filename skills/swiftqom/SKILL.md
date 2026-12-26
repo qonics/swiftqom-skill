@@ -35,12 +35,15 @@ and do not copy the shape of other SMS providers.
 6. **Never retry a send automatically** after a timeout, a network error, a `500` or a `504`. Sends
    have no idempotency key: the message may already be accepted and charged, and a retry sends it
    again. Report the failure instead. Retrying is safe only when the request never reached the API:
-   `429`, and the [Cloudflare challenge](references/cloudflare-403.md).
+   `429`, a refused connection or a name that does not resolve, and the
+   [Cloudflare challenge](references/cloudflare-403.md). In a job queue, switch automatic retries off for
+   the send and mark the message before you call, so that a job that runs twice sends once.
 7. **Timeouts:** allow 60 seconds for `send_sms` and 75 seconds for `send_bulk_sms`. Reads answer in
    a few seconds.
 8. **Check the key for free first.** `GET /sender_id` and `GET /balance/send-sms/RW` cost nothing.
    Use them to prove the key and the network path before sending a real SMS.
-9. **A `200` from a send means accepted and charged, not delivered.** Store the `message_id`.
+9. **A `200` from a send means accepted and charged, not delivered.** Store the `message_id`, and for a
+   bulk send the `failure_report` and the numbers too: no endpoint lists messages or their recipients.
 10. **Features that do not exist:** scheduling, an idempotency key, template variables, a
     per-request callback URL. Do not send fields for them.
 
@@ -165,6 +168,12 @@ A `POST` with a body, although it only reads.
 | `REVIEW` | the network may or may not have accepted it; never resent automatically | no |
 | anything else (`UNDELIV`, `EXPIRED`, `REJECTD`, ...) | final state from the network: not delivered | yes |
 
+A `404` for a number of a bulk send means that this number is not in that message: check how it is
+written. There is one call per number; it counts toward the 1,000 requests a minute.
+
+**Sending again** is a new message and costs credit again. Only after a person decided, and never for
+`REVIEW`, `PENDING`, `SENDING` or `SENT`: those may still arrive or already have.
+
 Poll gently: every 30 to 60 seconds, and stop at a final status. Prefer
 [callbacks](references/callbacks.md).
 
@@ -193,7 +202,7 @@ Show `message` to the developer. On a `500` the `trace_id` is filled: include it
 | 404 | `Message not found` | `sms_status`: wrong ID or phone |
 | 429 | (may not be JSON) | more than 1,000 requests a minute; wait and continue |
 | 403, 503 with an HTML page | | [Cloudflare](references/cloudflare-403.md) stopped the call before it reached SwiftQom |
-| 500, 503 | `..., Sorry for the inconvenience! ... Trace_id: ...` | our side |
+| 500, 503 with JSON | `..., Sorry for the inconvenience! ... Trace_id: ...` | our side |
 | 504 | (may not be JSON) | gateway timeout; for a send the outcome is unknown |
 
 Key errors are detected by the message as well as the status, because older releases answer `400`.
